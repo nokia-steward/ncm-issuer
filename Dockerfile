@@ -1,7 +1,7 @@
 ARG BUILDPLATFORM
 
 # Build the manager binary
-FROM --platform=${BUILDPLATFORM} docker.io/golang:1.26.11@sha256:4165ee6bf3b7811fd7b40373290405c83d0167dcb87ee5f29c427cdcef45ff8f AS builder
+FROM --platform=${BUILDPLATFORM} docker.io/golang:1.26.11@sha256:6e59e17a20f13c102e49d82dffab66d41cffe6c266b225d82794328aea859ab5 AS builder
 ARG BUILDPLATFORM
 ARG TARGETOS
 ARG TARGETARCH
