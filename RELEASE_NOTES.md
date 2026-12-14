@@ -2,11 +2,19 @@
 
 ## Version 1.3.2 (Chart: 1.3.2, Image: 1.3.2) - 14 Dec 2026
 
-ncm-issuer 1.3.2 fixes an authorization flaw in how a CSR awaiting approval in NCM is resumed.
+ncm-issuer 1.3.2 fixes an authorization flaw in how a CSR awaiting approval in NCM is resumed and clears Go standard library and `golang.org/x/net` vulnerabilities reachable from the controller.
 
 ### Security fixes
 
 - **A CSR awaiting approval in NCM is now bound to the `CertificateRequest` that sent it** (GHSA-wmmx-h3vf-9jxj, CWE-639, CWE-441). Since 1.2.3 the NCM reference of such a CSR is kept in the `<certificate-name>-details` Secret, so anyone able to write Secrets in that namespace could point it at another NCM request and have that certificate returned into their own `CertificateRequest`. The private key of that certificate was never exposed. ncm-issuer now rejects a malformed reference before contacting NCM and requires the accepted certificate to carry the public key and every requested name of the `CertificateRequest`. A rejected reference does not fail issuance: ncm-issuer logs it, raises a `PendingCSRRejected` event and sends a new CSR. Thanks to [Dragon-Tuncay](https://github.com/Dragon-Tuncay) for reporting it through coordinated disclosure
+
+- Upgraded **Go** to `1.26.12` for the binary and Docker image. This clears GO-2026-7037 (CVE-2026-97048), GO-2026-7039 (CVE-2026-97049), GO-2026-7049 (CVE-2026-97053), GO-2026-7051 (CVE-2026-97044) and GO-2026-7052 (CVE-2026-97047) in `net/http` and `mime/multipart`, which are reachable from the controller. The controller image is now built on Alpine `3.25.0`
+
+- **Updated `golang.org/x/net` to `v0.64.0`**, which carries the module side of GO-2026-7051 and GO-2026-7052
+
+### Bug fixes and improvements
+
+- Updated `go.mod` dependencies: **Kubernetes API** to `0.37.4`
 
 ### Acknowledgements
 
