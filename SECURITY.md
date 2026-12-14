@@ -41,5 +41,5 @@ Fixes are made on the latest release line only. Upgrade to the most recent
 
 | Version | Supported |
 | ------- | --------- |
-| 1.2.x   | Yes       |
-| < 1.2   | No        |
+| 1.3.x   | Yes       |
+| < 1.3   | No        |
