@@ -135,11 +135,11 @@ Install ncm-issuer:
   ```bash
   $ helm install \
   ncm-issuer nokia/ncm-issuer \
-  --version 1.3.0-chart \
+  --version 1.3.2-chart \
   --create-namespace --namespace ncm-issuer
   ```
 
-Chart versions from 1.1.7 on end in `-chart`, for example `1.3.0-chart`. Helm treats them as pre-releases and skips them unless you pass `--version` or `--devel`. Without either flag it picks the old `1.1.6` chart.
+Chart versions from 1.1.7 on end in `-chart`, for example `1.3.2-chart`. Helm treats them as pre-releases and skips them unless you pass `--version` or `--devel`. Without either flag it picks the old `1.1.6` chart.
 
 To list available chart versions:
 
@@ -152,7 +152,7 @@ To list available chart versions:
 Useful when working offline or behind a corporate mirror. Pull the packaged chart:
 
   ```bash
-  $ helm pull nokia/ncm-issuer --version 1.3.0-chart
+  $ helm pull nokia/ncm-issuer --version 1.3.2-chart
   ```
 
 This produces a file like `ncm-issuer-<chart-version>.tgz` in the current directory. Install it directly:
@@ -210,7 +210,7 @@ Saved image should appear in the path `./builds/ncm-issuer-images/`.
 From 1.3.0 both container images and the files attached to each GitHub release carry a signed build provenance attestation. Check an image with the [GitHub CLI](https://cli.github.com/):
 
   ```bash
-  $ gh attestation verify oci://ghcr.io/nokia-steward/ncm-issuer:1.3.0 --repo nokia-steward/ncm-issuer
+  $ gh attestation verify oci://ghcr.io/nokia-steward/ncm-issuer:1.3.2 --repo nokia-steward/ncm-issuer
   ```
 
 Each release also carries SPDX and CycloneDX SBOMs, source archives and a SHA-256 checksum file. [Verifying images and release assets](https://nokia-steward.github.io/ncm-issuer/docs/documentation/installation/#verifying-images-and-release-assets) lists every asset and shows how to verify the downloads.
@@ -226,9 +226,9 @@ Do not uninstall the chart or delete the ncm-issuer CRDs to upgrade, because tha
   $ helm upgrade ncm-issuer nokia/ncm-issuer --version <chart-version> -n ncm-issuer -f my-values.yaml
   ```
 
-Replace `<chart-version>` with the chart version of the target release, for example `1.3.0-chart`.
+Replace `<chart-version>` with the chart version of the target release, for example `1.3.2-chart`.
 Do not use `--reuse-values`. It keeps the values of the installed chart, including its image tags, so the upgrade either keeps the old images running or fails to render.
-[Upgrading](https://nokia-steward.github.io/ncm-issuer/docs/documentation/upgrading/) covers the checks before and after the upgrade, rollback and the changes to look at when upgrading across 1.2.0, 1.2.1, 1.2.2 and 1.3.0.
+[Upgrading](https://nokia-steward.github.io/ncm-issuer/docs/documentation/upgrading/) covers the checks before and after the upgrade, rollback and the changes to look at when upgrading across 1.2.0, 1.2.1, 1.2.2, 1.3.0, 1.3.1 and 1.3.2.
 
 ### Configuration
 
