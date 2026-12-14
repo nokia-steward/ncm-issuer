@@ -265,7 +265,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../release-notes/1.3.1/" class="md-tabs__link">
+        <a href="../../release-notes/1.3.2/" class="md-tabs__link">
           
   
   
@@ -1166,6 +1166,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../release-notes/1.3.2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.3.2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../release-notes/1.3.1/" class="md-nav__link">
         
   
@@ -1920,12 +1948,12 @@ gone. Repoint the existing alias:</p>
 <p>Install ncm-issuer:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>helm<span class="w"> </span>install<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>ncm-issuer<span class="w"> </span>nokia/ncm-issuer<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>--version<span class="w"> </span><span class="m">1</span>.3.0-chart<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>--version<span class="w"> </span><span class="m">1</span>.3.2-chart<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>--create-namespace<span class="w"> </span>--namespace<span class="w"> </span>ncm-issuer
 </span></code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Chart versions from 1.1.7 on end in <code>-chart</code>, for example <code>1.3.0-chart</code>. Helm treats them as pre-releases and
+<p>Chart versions from 1.1.7 on end in <code>-chart</code>, for example <code>1.3.2-chart</code>. Helm treats them as pre-releases and
 skips them unless you pass <code>--version</code> or <code>--devel</code>. Without either flag it picks the old <code>1.1.6</code>
 chart.</p>
 </div>
@@ -1934,7 +1962,7 @@ chart.</p>
 </span></code></pre></div>
 <h3 id="from-a-packaged-chart-tgz">From a packaged chart (<code>.tgz</code>)</h3>
 <p>Useful when working offline or behind a corporate mirror. Pull the packaged chart:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>helm<span class="w"> </span>pull<span class="w"> </span>nokia/ncm-issuer<span class="w"> </span>--version<span class="w"> </span><span class="m">1</span>.3.0-chart
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>helm<span class="w"> </span>pull<span class="w"> </span>nokia/ncm-issuer<span class="w"> </span>--version<span class="w"> </span><span class="m">1</span>.3.2-chart
 </span></code></pre></div>
 <p>This produces a file like <code>ncm-issuer-&lt;chart-version&gt;.tgz</code> in the current directory.
 Install it directly:</p>
@@ -1977,18 +2005,18 @@ just use the command:</p>
 both container images and for the files attached to the GitHub release. Verifying them needs the
 <a href="https://cli.github.com/">GitHub CLI</a>.</p>
 <p>Check that an image was built from this repository:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/nokia-steward/ncm-issuer:1.3.0<span class="w"> </span>--repo<span class="w"> </span>nokia-steward/ncm-issuer
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/nokia-steward/ncm-issuer-utils:1.3.0<span class="w"> </span>--repo<span class="w"> </span>nokia-steward/ncm-issuer
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/nokia-steward/ncm-issuer:1.3.2<span class="w"> </span>--repo<span class="w"> </span>nokia-steward/ncm-issuer
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/nokia-steward/ncm-issuer-utils:1.3.2<span class="w"> </span>--repo<span class="w"> </span>nokia-steward/ncm-issuer
 </span></code></pre></div>
 <p>Download the release assets and check them against the published checksums and provenance:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>gh<span class="w"> </span>release<span class="w"> </span>download<span class="w"> </span><span class="m">1</span>.3.0<span class="w"> </span>--repo<span class="w"> </span>nokia-steward/ncm-issuer<span class="w"> </span>--dir<span class="w"> </span>ncm-issuer-1.3.0
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="nb">cd</span><span class="w"> </span>ncm-issuer-1.3.0
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>sha256sum<span class="w"> </span>-c<span class="w"> </span>ncm-issuer-1.3.0_SHA256SUMS.txt
-</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>ncm-issuer-1.3.0-1.3.0.tar.gz<span class="w"> </span>--repo<span class="w"> </span>nokia-steward/ncm-issuer
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>gh<span class="w"> </span>release<span class="w"> </span>download<span class="w"> </span><span class="m">1</span>.3.2<span class="w"> </span>--repo<span class="w"> </span>nokia-steward/ncm-issuer<span class="w"> </span>--dir<span class="w"> </span>ncm-issuer-1.3.2
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="nb">cd</span><span class="w"> </span>ncm-issuer-1.3.2
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>sha256sum<span class="w"> </span>-c<span class="w"> </span>ncm-issuer-1.3.2_SHA256SUMS.txt
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>ncm-issuer-1.3.2-1.3.2.tar.gz<span class="w"> </span>--repo<span class="w"> </span>nokia-steward/ncm-issuer
 </span></code></pre></div>
 <p>To verify without querying the GitHub attestations API, for example on a mirror, add
-<code>--bundle ncm-issuer-1.3.0.intoto.jsonl</code> for a release asset or
-<code>--bundle ncm-issuer-1.3.0-provenance.sigstore.json</code> for the controller image.</p>
+<code>--bundle ncm-issuer-1.3.2.intoto.jsonl</code> for a release asset or
+<code>--bundle ncm-issuer-1.3.2-provenance.sigstore.json</code> for the controller image.</p>
 <p>Each release carries these assets:</p>
 <table>
 <thead>

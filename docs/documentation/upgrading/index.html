@@ -265,7 +265,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../release-notes/1.3.1/" class="md-tabs__link">
+        <a href="../../release-notes/1.3.2/" class="md-tabs__link">
           
   
   
@@ -1083,6 +1083,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../release-notes/1.3.2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.3.2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../release-notes/1.3.1/" class="md-nav__link">
         
   
@@ -1691,7 +1719,7 @@ one. <code>helm get values ncm-issuer -n ncm-issuer --all</code> shows every val
 Otherwise the old images keep running.</p>
 <h2 id="running-the-upgrade">Running the upgrade</h2>
 <p>From the public Helm chart repository, with the chart version of the target release (for example
-<code>1.3.0-chart</code>):</p>
+<code>1.3.2-chart</code>):</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>helm<span class="w"> </span>repo<span class="w"> </span>update
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>ncm-issuer<span class="w"> </span>nokia/ncm-issuer<span class="w"> </span>--version<span class="w"> </span>&lt;chart-version&gt;<span class="w"> </span>--namespace<span class="w"> </span>ncm-issuer<span class="w"> </span>-f<span class="w"> </span>my-values.yaml
 </span></code></pre></div>
@@ -1785,6 +1813,13 @@ and certificates are kept.</p>
   proxy added to map <code>/v1/</code> to the base path is no longer needed.</li>
 <li>A path in <code>backupAPI</code> is no longer added to paths taken from NCM hrefs, which already contain the
   base path. Earlier versions sent them to the backup API as <code>/rest/rest/v1/...</code>.</li>
+</ul>
+<p><strong>1.3.2</strong></p>
+<ul>
+<li>A CSR still awaiting approval in NCM is checked when NCM accepts it. If the certificate does not
+  carry the public key and requested names of the <code>CertificateRequest</code>, ncm-issuer records a
+  <code>PendingCSRRejected</code> event and sends a new CSR. With a profile that needs manual approval, approve
+  the new CSR in NCM.</li>
 </ul>
 
 
