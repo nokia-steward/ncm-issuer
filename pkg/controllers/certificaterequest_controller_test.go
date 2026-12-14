@@ -24,6 +24,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"math/big"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +35,8 @@ import (
 	"github.com/go-logr/logr/testr"
 	"github.com/google/go-cmp/cmp"
 	ncmv1 "github.com/nokia-steward/ncm-issuer/api/v1"
+	"github.com/nokia-steward/ncm-issuer/pkg/cfg"
+	"github.com/nokia-steward/ncm-issuer/pkg/ncmapi"
 	"github.com/nokia-steward/ncm-issuer/pkg/provisioner"
 	"github.com/nokia-steward/ncm-issuer/test/unit/gen"
 	"github.com/stretchr/testify/require"
@@ -2448,4 +2451,191 @@ func TestCertificateRequestPendingCSRPersistence(t *testing.T) {
 		require.Equal(t, seededHref, gotHref)
 		require.Equal(t, 3, gotChecked)
 	})
+}
+
+// GHSA-wmmx-h3vf-9jxj: a pending CSR href planted in the details secret must not complete the request with another certificate.
+func TestCertificateRequestRejectsForeignPendingCSR(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, ncmv1.AddToScheme(scheme))
+	require.NoError(t, cmapi.AddToScheme(scheme))
+	require.NoError(t, v1.AddToScheme(scheme))
+
+	const (
+		victimHref = "https://ncm-server.local/v1/requests/V1CT1M"
+		ownHref    = "https://ncm-server.local/v1/requests/0WN"
+	)
+
+	newKey := func() *rsa.PrivateKey {
+		key, err := rsa.GenerateKey(rand.Reader, 2048)
+		require.NoError(t, err)
+		return key
+	}
+	newCertPEM := func(key *rsa.PrivateKey, commonName string) []byte {
+		template := &x509.Certificate{
+			SerialNumber: big.NewInt(1),
+			Subject:      pkix.Name{CommonName: commonName},
+			DNSNames:     []string{commonName},
+			NotBefore:    time.Now().Add(-time.Hour),
+			NotAfter:     time.Now().Add(time.Hour),
+		}
+		der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+		require.NoError(t, err)
+		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	}
+
+	requesterKey := newKey()
+	csrDER, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+		Subject:  pkix.Name{CommonName: "tenant-a.local"},
+		DNSNames: []string{"tenant-a.local"},
+	}, requesterKey)
+	require.NoError(t, err)
+	csrPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csrDER})
+
+	caPEM := newCertPEM(newKey(), "ncm-ca")
+	victimPEM := newCertPEM(newKey(), "tenant-b.local")
+	ownPEM := newCertPEM(requesterKey, "tenant-a.local")
+
+	ownAccepted := false
+	sentCSRs := 0
+	fakeNCM := gen.NewFakeClient()
+	fakeNCM.GetCAsFn = func() (*ncmapi.CAsResponse, error) {
+		return &ncmapi.CAsResponse{CAList: []ncmapi.CAResponse{{
+			Href:         "https://ncm-server.local/v1/cas/ca",
+			Name:         "ncmCA",
+			Status:       "active",
+			Certificates: map[string]string{"active": "https://ncm-server.local/v1/certificates/ca"},
+		}}}, nil
+	}
+	fakeNCM.DownloadCertificateFn = func(string) (*ncmapi.CertificateDownloadResponse, error) {
+		return &ncmapi.CertificateDownloadResponse{IssuerCA: "https://ncm-server.local/v1/cas/ca"}, nil
+	}
+	fakeNCM.DownloadCertificateInPEMFn = func(path string) ([]byte, error) {
+		switch path {
+		case "/v1/certificates/V1CT1M":
+			return victimPEM, nil
+		case "/v1/certificates/0WN":
+			return ownPEM, nil
+		default:
+			return caPEM, nil
+		}
+	}
+	fakeNCM.SendCSRFn = func() (*ncmapi.CSRResponse, error) {
+		sentCSRs++
+		return &ncmapi.CSRResponse{Href: ownHref}, nil
+	}
+	fakeNCM.CheckCSRStatusFn = func(path string) (*ncmapi.CSRStatusResponse, error) {
+		switch {
+		case path == "/v1/requests/V1CT1M":
+			return &ncmapi.CSRStatusResponse{Status: provisioner.CSRStatusAccepted, Certificate: "https://ncm-server.local/v1/certificates/V1CT1M"}, nil
+		case path == "/v1/requests/0WN" && ownAccepted:
+			return &ncmapi.CSRStatusResponse{Status: provisioner.CSRStatusAccepted, Certificate: "https://ncm-server.local/v1/certificates/0WN"}, nil
+		case path == "/v1/requests/0WN":
+			return &ncmapi.CSRStatusResponse{Status: provisioner.CSRStatusPending}, nil
+		default:
+			return nil, errors.New("unexpected CSR status path " + path)
+		}
+	}
+
+	p, err := provisioner.NewProvisioner(&cfg.NCMConfig{
+		MainAPI:               "https://ncm-server.local",
+		Username:              "ncm-user",
+		Password:              "ncm-user-password",
+		CAName:                "ncmCA",
+		HTTPClientTimeout:     time.Second,
+		HealthCheckerInterval: time.Hour,
+	}, testr.New(t))
+	require.NoError(t, err)
+	p.NCMClient.StopHealthChecker()
+	p.NCMClient = fakeNCM
+
+	issuerName := types.NamespacedName{Namespace: "tenant-a", Name: "ncm-issuer"}
+	crName := types.NamespacedName{Namespace: "tenant-a", Name: "cr"}
+	detailsName := types.NamespacedName{Namespace: "tenant-a", Name: "tenant-cert-details"}
+
+	fakeClient := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(
+			&cmapi.CertificateRequest{
+				ObjectMeta: metav1.ObjectMeta{
+					Namespace:   "tenant-a",
+					Name:        "cr",
+					Annotations: map[string]string{cmapi.CertificateNameKey: "tenant-cert"},
+				},
+				Spec: cmapi.CertificateRequestSpec{
+					IssuerRef: cmmeta.IssuerReference{Name: "ncm-issuer", Kind: Issuer, Group: ncmv1.GroupVersion.Group},
+					Request:   csrPEM,
+				},
+				Status: cmapi.CertificateRequestStatus{
+					Conditions: []cmapi.CertificateRequestCondition{
+						{Type: cmapi.CertificateRequestConditionApproved, Status: cmmeta.ConditionTrue},
+					},
+				},
+			},
+			&ncmv1.Issuer{
+				ObjectMeta: metav1.ObjectMeta{Namespace: "tenant-a", Name: "ncm-issuer"},
+				Status: ncmv1.IssuerStatus{
+					Conditions: []ncmv1.IssuerCondition{{Type: ncmv1.IssuerConditionReady, Status: ncmv1.ConditionTrue}},
+				},
+			},
+			&cmapi.Certificate{
+				ObjectMeta: metav1.ObjectMeta{Namespace: "tenant-a", Name: "tenant-cert"},
+				Spec:       cmapi.CertificateSpec{SecretName: "tenant-cert-tls"},
+			},
+			// Written by the requester before the first reconcile, pointing at another tenant's CSR.
+			&v1.Secret{
+				ObjectMeta: metav1.ObjectMeta{Namespace: "tenant-a", Name: "tenant-cert-details"},
+				Data:       map[string][]byte{pendingCSRHrefKey: []byte(victimHref)},
+			},
+		).
+		WithStatusSubresource(&cmapi.CertificateRequest{}).
+		Build()
+
+	pm := provisioner.NewProvisionersMap()
+	pm.AddOrReplace(issuerName, p)
+	defer pm.Delete(issuerName)
+	recorder := record.NewFakeRecorder(10)
+	controller := &CertificateRequestReconciler{
+		Client:       fakeClient,
+		Scheme:       scheme,
+		Clock:        clock.RealClock{},
+		Recorder:     recorder,
+		Provisioners: pm,
+		Log:          testr.New(t),
+	}
+
+	_, err = controller.Reconcile(context.TODO(), reconcile.Request{NamespacedName: crName})
+	require.NoError(t, err)
+
+	got := &cmapi.CertificateRequest{}
+	require.NoError(t, fakeClient.Get(context.TODO(), crName, got))
+	require.Empty(t, got.Status.Certificate, "the other tenant's certificate must not be returned")
+	require.True(t, apiutil.CertificateRequestHasCondition(got, cmapi.CertificateRequestCondition{
+		Type:   cmapi.CertificateRequestConditionReady,
+		Status: cmmeta.ConditionFalse,
+		Reason: cmapi.CertificateRequestReasonPending,
+	}))
+	require.Equal(t, 1, sentCSRs, "a new CSR for this request should replace the rejected one")
+
+	var events []string
+	for len(recorder.Events) > 0 {
+		events = append(events, <-recorder.Events)
+	}
+	require.Contains(t, strings.Join(events, "\n"), "PendingCSRRejected")
+
+	// The fake client keeps StringData as written, so read it as well as Data.
+	details := &v1.Secret{}
+	require.NoError(t, fakeClient.Get(context.TODO(), detailsName, details))
+	storedHref := details.StringData[pendingCSRHrefKey]
+	if storedHref == "" {
+		storedHref = string(details.Data[pendingCSRHrefKey])
+	}
+	require.Equal(t, ownHref, storedHref)
+
+	ownAccepted = true
+	_, err = controller.Reconcile(context.TODO(), reconcile.Request{NamespacedName: crName})
+	require.NoError(t, err)
+
+	require.NoError(t, fakeClient.Get(context.TODO(), crName, got))
+	require.Equal(t, string(ownPEM), string(got.Status.Certificate))
+	require.Equal(t, 1, sentCSRs)
 }
