@@ -34,7 +34,7 @@ Otherwise the old images keep running.
 ## Running the upgrade
 
 From the public Helm chart repository, with the chart version of the target release (for example
-`1.3.0-chart`):
+`1.3.2-chart`):
 
   ```bash
   helm repo update
@@ -143,3 +143,10 @@ Check every entry for the versions you upgrade across.
   proxy added to map `/v1/` to the base path is no longer needed.
 * A path in `backupAPI` is no longer added to paths taken from NCM hrefs, which already contain the
   base path. Earlier versions sent them to the backup API as `/rest/rest/v1/...`.
+
+**1.3.2**
+
+* A CSR still awaiting approval in NCM is checked when NCM accepts it. If the certificate does not
+  carry the public key and requested names of the `CertificateRequest`, ncm-issuer records a
+  `PendingCSRRejected` event and sends a new CSR. With a profile that needs manual approval, approve
+  the new CSR in NCM.

@@ -78,12 +78,12 @@ Install ncm-issuer:
   ```bash
   helm install \
   ncm-issuer nokia/ncm-issuer \
-  --version 1.3.0-chart \
+  --version 1.3.2-chart \
   --create-namespace --namespace ncm-issuer
   ```
 
 !!! note
-    Chart versions from 1.1.7 on end in `-chart`, for example `1.3.0-chart`. Helm treats them as pre-releases and
+    Chart versions from 1.1.7 on end in `-chart`, for example `1.3.2-chart`. Helm treats them as pre-releases and
     skips them unless you pass `--version` or `--devel`. Without either flag it picks the old `1.1.6`
     chart.
 
@@ -98,7 +98,7 @@ To list available chart versions:
 Useful when working offline or behind a corporate mirror. Pull the packaged chart:
 
   ```bash
-  helm pull nokia/ncm-issuer --version 1.3.0-chart
+  helm pull nokia/ncm-issuer --version 1.3.2-chart
   ```
 
 This produces a file like `ncm-issuer-<chart-version>.tgz` in the current directory.
@@ -164,22 +164,22 @@ both container images and for the files attached to the GitHub release. Verifyin
 Check that an image was built from this repository:
 
   ```bash
-  gh attestation verify oci://ghcr.io/nokia-steward/ncm-issuer:1.3.0 --repo nokia-steward/ncm-issuer
-  gh attestation verify oci://ghcr.io/nokia-steward/ncm-issuer-utils:1.3.0 --repo nokia-steward/ncm-issuer
+  gh attestation verify oci://ghcr.io/nokia-steward/ncm-issuer:1.3.2 --repo nokia-steward/ncm-issuer
+  gh attestation verify oci://ghcr.io/nokia-steward/ncm-issuer-utils:1.3.2 --repo nokia-steward/ncm-issuer
   ```
 
 Download the release assets and check them against the published checksums and provenance:
 
   ```bash
-  gh release download 1.3.0 --repo nokia-steward/ncm-issuer --dir ncm-issuer-1.3.0
-  cd ncm-issuer-1.3.0
-  sha256sum -c ncm-issuer-1.3.0_SHA256SUMS.txt
-  gh attestation verify ncm-issuer-1.3.0-1.3.0.tar.gz --repo nokia-steward/ncm-issuer
+  gh release download 1.3.2 --repo nokia-steward/ncm-issuer --dir ncm-issuer-1.3.2
+  cd ncm-issuer-1.3.2
+  sha256sum -c ncm-issuer-1.3.2_SHA256SUMS.txt
+  gh attestation verify ncm-issuer-1.3.2-1.3.2.tar.gz --repo nokia-steward/ncm-issuer
   ```
 
 To verify without querying the GitHub attestations API, for example on a mirror, add
-`--bundle ncm-issuer-1.3.0.intoto.jsonl` for a release asset or
-`--bundle ncm-issuer-1.3.0-provenance.sigstore.json` for the controller image.
+`--bundle ncm-issuer-1.3.2.intoto.jsonl` for a release asset or
+`--bundle ncm-issuer-1.3.2-provenance.sigstore.json` for the controller image.
 
 Each release carries these assets:
 
