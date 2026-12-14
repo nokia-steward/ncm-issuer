@@ -677,7 +677,7 @@ func TestSign(t *testing.T) {
 					gen.NoErrorFakeClientGetCA(),
 					gen.NoErrorFakeClientSendCSR(),
 					gen.NoErrorFakeClientDownloadCertificate(),
-					gen.NoErrorFakeClientDownloadCertificateInPEM(),
+					gen.SetFakeClientDownloadCertificateInPEMFor(map[string][]byte{"L34FC3RT": matchingCrtPEM}),
 					gen.SetFakeClientCSRStatus(CSRStatusAccepted)),
 				pendingCSRs: &PendingCSRsMap{
 					pendingCSRs: map[string]*PendingCSR{
@@ -692,7 +692,7 @@ func TestSign(t *testing.T) {
 			},
 			err:         nil,
 			expectedCA:  []byte("-----BEGIN CERTIFICATE-----\nMn012Se...\n-----END CERTIFICATE-----\n"),
-			expectedTLS: []byte("-----BEGIN CERTIFICATE-----\nL34FC3RT...\n-----END CERTIFICATE-----\n"),
+			expectedTLS: matchingCrtPEM,
 		},
 	}
 
@@ -700,6 +700,97 @@ func TestSign(t *testing.T) {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, tc)
+		})
+	}
+}
+
+// GHSA-wmmx-h3vf-9jxj: a pending CSR href rewritten in the details secret must not hand out another request's certificate.
+func TestHandlingCSRRejectsForeignPendingCSR(t *testing.T) {
+	type testCase struct {
+		name            string
+		href            string
+		certInPEM       []byte
+		wantStatusCheck bool
+	}
+
+	testCases := []testCase{
+		{
+			name:            "accepted-certificate-for-another-identity",
+			href:            "https://ncm-server.local/requests/V1CT1M",
+			certInPEM:       foreignCrtPEM,
+			wantStatusCheck: true,
+		},
+		{
+			name:            "accepted-certificate-same-identity-different-key",
+			href:            "https://ncm-server.local/requests/V1CT1M",
+			certInPEM:       sameIdentityOtherKeyCrtPEM,
+			wantStatusCheck: true,
+		},
+		{
+			name:            "accepted-response-without-certificate",
+			href:            "https://ncm-server.local/requests/V1CT1M",
+			certInPEM:       []byte("not a certificate"),
+			wantStatusCheck: true,
+		},
+		{
+			name: "injected-path",
+			href: "https://ncm-server.local/v1/requests/../../users/S0M31D",
+		},
+		{
+			name: "query-in-href",
+			href: "https://ncm-server.local/requests/V1CT1M?expand=all",
+		},
+	}
+
+	for _, tc := range testCases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			req := cr.DeepCopy()
+			req.Annotations = map[string]string{cmapi.CertificateNameKey: "ncm-certificate"}
+
+			statusChecked := false
+			fakeClient := gen.NewFakeClient(
+				gen.SetFakeClientGetCAs(CAsResponse),
+				gen.NoErrorFakeClientGetCA(),
+				gen.SetFakeClientSendCSRError(errors.New("a new CSR must not be sent by the provisioner itself")),
+				gen.NoErrorFakeClientDownloadCertificate(),
+				gen.SetFakeClientDownloadCertificateInPEMFor(map[string][]byte{"L34FC3RT": tc.certInPEM}),
+				gen.SetFakeClientCSRStatus(CSRStatusAccepted))
+			checkStatus := fakeClient.CheckCSRStatusFn
+			fakeClient.CheckCSRStatusFn = func(path string) (*ncmapi.CSRStatusResponse, error) {
+				statusChecked = true
+				return checkStatus(path)
+			}
+
+			p := &Provisioner{
+				NCMConfig: &cfg.NCMConfig{
+					HTTPClientTimeout:     10 * time.Second,
+					HealthCheckerInterval: time.Minute,
+					CAID:                  "Mn012Se",
+				},
+				NCMClient: fakeClient,
+				pendingCSRs: &PendingCSRsMap{
+					pendingCSRs: map[string]*PendingCSR{
+						"ncm-ns.ncm-certificate": {href: tc.href, checked: 1},
+					},
+					mu: sync.RWMutex{},
+				},
+				log: testr.New(t),
+			}
+
+			ca, tls, certID, err := p.Sign(req)
+			if !errors.Is(err, ErrPendingCSRMismatch) {
+				t.Fatalf("expected a pending CSR mismatch error; got %v", err)
+			}
+			if len(ca) != 0 || len(tls) != 0 || certID != "" {
+				t.Fatalf("expected no certificate data; got ca=%q tls=%q certID=%q", ca, tls, certID)
+			}
+			if p.pendingCSRs.Has(req.Namespace, "ncm-certificate") {
+				t.Fatal("expected the rejected pending CSR to be dropped")
+			}
+			if statusChecked != tc.wantStatusCheck {
+				t.Fatalf("expected CSR status checked=%t; got %t", tc.wantStatusCheck, statusChecked)
+			}
 		})
 	}
 }
