@@ -127,7 +127,10 @@ API and asks NCM for the status of that request.
 
 * If NCM accepted the request, ncm-issuer downloads the signed certificate.
 * If the request needs manual approval in NCM, ncm-issuer remembers it and checks again once a minute
-  for about 24 hours before giving up.
+  for about 24 hours before giving up. Once NCM accepts it, ncm-issuer checks that the certificate has
+  the public key and every requested name of the `CertificateRequest`. If it does not, or the stored
+  reference to the request is malformed, ncm-issuer drops it, records a `PendingCSRRejected` event and
+  sends a new CSR.
 * If NCM rejected the request, ncm-issuer stops and reports it.
 
 ### 6. ncm-issuer writes the answer back

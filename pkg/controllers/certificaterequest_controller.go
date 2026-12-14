@@ -308,6 +308,19 @@ func (r *CertificateRequestReconciler) Reconcile(ctx context.Context, req ctrl.R
 			"issuerRefNamespace", issuerName.Namespace,
 		)
 		ca, tls, certID, err = p.Sign(cr)
+		if errors.Is(err, provisioner.ErrPendingCSRMismatch) {
+			// The pending CSR href lives in a secret the requester can write. The provisioner has
+			// already dropped it, so signing again sends a new CSR for this request.
+			log.Error(err, "Refusing the stored pending CSR, sending a new CSR",
+				"certificateName", certName,
+				"issuerRefKind", cr.Spec.IssuerRef.Kind,
+				"issuerRefName", cr.Spec.IssuerRef.Name,
+				"issuerRefNamespace", issuerName.Namespace,
+			)
+			r.Recorder.Event(cr, core.EventTypeWarning, "PendingCSRRejected",
+				"Stored pending CSR does not belong to this request, sending a new CSR")
+			ca, tls, certID, err = p.Sign(cr)
+		}
 
 		// Persist the resulting pending CSR state (or the freshly issued cert-id) before
 		// acting on the outcome so a restart between reconciles neither loses the CSR
