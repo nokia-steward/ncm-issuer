@@ -61,6 +61,10 @@ var (
 	// certificate issued for a different identity. Callers are expected to fall back to
 	// a fresh enrollment.
 	ErrCertIDMismatch = errors.New("stored cert-id does not refer to a certificate issued for this request")
+
+	// ErrPendingCSRMismatch reports that a pending CSR href is malformed or led to a certificate
+	// issued for a different request. The pending entry is dropped and callers should send a new CSR.
+	ErrPendingCSRMismatch = errors.New("stored pending CSR does not belong to this request")
 )
 
 // ProvisionersMap stores prepared (NCM API Client is configured) and ready to
@@ -170,7 +174,7 @@ func (p *Provisioner) Sign(cr *cmapi.CertificateRequest) ([]byte, []byte, string
 	}
 
 	if has := p.pendingCSRs.Has(cr.Namespace, cr.Annotations[cmapi.CertificateNameKey]); has {
-		return p.handleAlreadySentCSR(cr.Namespace, cr.Annotations[cmapi.CertificateNameKey], certChain, wantedCA)
+		return p.handleAlreadySentCSR(cr, certChain, wantedCA)
 	}
 
 	csrResp, err := p.NCMClient.SendCSR(cr.Spec.Request, signingCA, cr.Spec.Duration, p.NCMConfig.ProfileID)
@@ -279,19 +283,34 @@ func (p *Provisioner) verifyCertIDBelongsToRequest(cr *cmapi.CertificateRequest,
 		return "", fmt.Errorf("%w: cert-id does not address a certificate: %w", ErrCertIDMismatch, err)
 	}
 
-	if err := certMatchesRenewalRequest(existingCerts[0], csr); err != nil {
+	// Renewal only runs for a private key rotation policy of "Never", so a genuine renewal
+	// presents the key of the certificate being renewed.
+	if err := certMatchesCSR(existingCerts[0], csr); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrCertIDMismatch, err)
 	}
 
 	return certURLPath, nil
 }
 
-// certMatchesRenewalRequest reports whether cert is the certificate that csr renews, requiring the same public key and every requested identity.
-func certMatchesRenewalRequest(cert *x509.Certificate, csr *x509.CertificateRequest) error {
-	// The key check is what actually ties the two together. Renewal only runs for a
-	// private key rotation policy of "Never", so a genuine renewal always presents the
-	// key of the certificate being renewed. Subject and SANs alone would not do,
-	// because whoever creates the request also chooses what the CSR asks for.
+// certInPEMMatchesCSR reports whether the first certificate in certInPEM was issued for the PEM encoded csrInPEM.
+func certInPEMMatchesCSR(certInPEM, csrInPEM []byte) error {
+	csr, err := ncmutil.DecodeX509CertificateRequestBytes(csrInPEM)
+	if err != nil {
+		return fmt.Errorf("cannot decode the CSR to compare it with the issued certificate: %w", err)
+	}
+
+	certs, err := ncmutil.DecodeX509CertificateBytes(certInPEM)
+	if err != nil {
+		return fmt.Errorf("NCM did not return a certificate: %w", err)
+	}
+
+	return certMatchesCSR(certs[0], csr)
+}
+
+// certMatchesCSR reports whether cert was issued for csr, requiring the same public key and every requested identity.
+func certMatchesCSR(cert *x509.Certificate, csr *x509.CertificateRequest) error {
+	// The key check is what actually ties the two together. Subject and SANs alone would
+	// not do, because whoever creates the request also chooses what the CSR asks for.
 	if err := certHasCSRPublicKey(cert, csr); err != nil {
 		return err
 	}
@@ -466,10 +485,18 @@ func (p *Provisioner) prepareCAAndTLS(wantedCA, leafCert, certChain []byte) ([]b
 	return ca, tls
 }
 
-func (p *Provisioner) handleAlreadySentCSR(namespace, certName string, certChain []byte, wantedCA []byte) ([]byte, []byte, string, error) {
+// handleAlreadySentCSR polls the pending CSR of cr in NCM and returns its certificate once accepted and bound to cr.
+func (p *Provisioner) handleAlreadySentCSR(cr *cmapi.CertificateRequest, certChain []byte, wantedCA []byte) ([]byte, []byte, string, error) {
+	namespace, certName := cr.Namespace, cr.Annotations[cmapi.CertificateNameKey]
 	pendingCSR := p.pendingCSRs.Get(namespace, certName)
-	var csrStatusResp *ncmapi.CSRStatusResponse
-	csrStatusPath, _ := ncmapi.GetPathFromCertHref(pendingCSR.href)
+
+	// The href may have been rehydrated from the details secret, which the requester can write.
+	csrStatusPath, err := ncmapi.ValidateCertHref(pendingCSR.href)
+	if err != nil {
+		p.pendingCSRs.Delete(namespace, certName)
+		return nil, nil, "", fmt.Errorf("%w: %w", ErrPendingCSRMismatch, err)
+	}
+
 	csrStatusResp, err := p.NCMClient.CheckCSRStatus(csrStatusPath)
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("failed checking CSR status in NCM, its href: %s, err: %w", pendingCSR.href, err)
@@ -482,6 +509,10 @@ func (p *Provisioner) handleAlreadySentCSR(namespace, certName string, certChain
 		leafCertInPEM, err = p.NCMClient.DownloadCertificateInPEM(leafCertURLPath)
 		if err != nil {
 			return nil, nil, "", fmt.Errorf("failed to download EE certificate in PEM, its href: %s, err: %w", csrStatusResp.Certificate, err)
+		}
+		if err = certInPEMMatchesCSR(leafCertInPEM, cr.Spec.Request); err != nil {
+			p.pendingCSRs.Delete(namespace, certName)
+			return nil, nil, "", fmt.Errorf("%w: %w", ErrPendingCSRMismatch, err)
 		}
 		p.log.Info("CSR accepted after retries",
 			"namespace", namespace,
