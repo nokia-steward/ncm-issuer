@@ -1,5 +1,17 @@
 # Release Notes
 
+## Version 1.3.2 (Chart: 1.3.2, Image: 1.3.2) - TBD
+
+ncm-issuer 1.3.2 fixes an authorization flaw in how a CSR awaiting approval in NCM is resumed.
+
+### Security fixes
+
+- **A CSR awaiting approval in NCM is now bound to the `CertificateRequest` that sent it** (GHSA-wmmx-h3vf-9jxj, CWE-639, CWE-441). Since 1.2.3 the NCM reference of such a CSR is kept in the `<certificate-name>-details` Secret, so anyone able to write Secrets in that namespace could point it at another NCM request and have that certificate returned into their own `CertificateRequest`. The private key of that certificate was never exposed. ncm-issuer now rejects a malformed reference before contacting NCM and requires the accepted certificate to carry the public key and every requested name of the `CertificateRequest`. A rejected reference does not fail issuance: ncm-issuer logs it, raises a `PendingCSRRejected` event and sends a new CSR. Thanks to [Dragon-Tuncay](https://github.com/Dragon-Tuncay) for reporting it through coordinated disclosure
+
+### Acknowledgements
+
+Thanks to [Dragon-Tuncay](https://github.com/Dragon-Tuncay) for reporting the pending CSR issue through coordinated disclosure, with a detailed write-up and proof of concept.
+
 ## Version 1.3.1 (Chart: 1.3.1, Image: 1.3.1) - 23 Nov 2026
 
 ncm-issuer 1.3.1 fixes enrollment against an NCM that serves its REST API under a base path such as `/rest`, sends requests to the backup NCM API with its own host name and fixes a Go standard library vulnerability reachable from the controller.
