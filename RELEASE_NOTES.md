@@ -1,6 +1,6 @@
 # Release Notes
 
-## Version 1.3.2 (Chart: 1.3.2, Image: 1.3.2) - TBD
+## Version 1.3.2 (Chart: 1.3.2, Image: 1.3.2) - 14 Dec 2026
 
 ncm-issuer 1.3.2 fixes an authorization flaw in how a CSR awaiting approval in NCM is resumed.
 
